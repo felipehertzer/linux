@@ -2762,6 +2762,7 @@ nv50_display_read_hw_or_state(struct drm_device *dev, struct nv50_disp *disp,
 	armh->state.connector_mask = drm_connector_mask(conn);
 	armh->state.active = true;
 	armh->state.enable = true;
+	armh->inherited = true;
 	pm_runtime_get_noresume(dev->dev);
 
 	outp->crtc = crtc;

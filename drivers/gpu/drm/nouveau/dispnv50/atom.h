@@ -19,6 +19,11 @@ struct nv50_atom {
 struct nv50_head_atom {
 	struct drm_crtc_state state;
 
+	/* Head was lit by firmware, and we haven't done a modeset on it yet.
+	 * What it's been programmed with isn't described by this state.
+	 */
+	bool inherited;
+
 	struct {
 		u32 mask;
 		u32 owned;

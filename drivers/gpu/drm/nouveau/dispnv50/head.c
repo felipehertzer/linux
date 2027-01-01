@@ -346,6 +346,11 @@ nv50_head_atomic_check(struct drm_crtc *crtc, struct drm_atomic_commit *state)
 	int i, ret;
 	bool check_lut = asyh->state.color_mgmt_changed ||
 			 memcmp(&armh->wndw, &asyh->wndw, sizeof(asyh->wndw));
+	/* Firmware may have used settings we never do (e.g. YUV output), so its
+	 * state can't be used to work out what needs to be changed.
+	 */
+	bool inherited = armh->inherited &&
+			 drm_atomic_crtc_needs_modeset(&asyh->state);
 
 	NV_ATOMIC(drm, "%s atomic_check %d\n", crtc->name, asyh->state.active);
 
@@ -363,7 +368,7 @@ nv50_head_atomic_check(struct drm_crtc *crtc, struct drm_atomic_commit *state)
 			}
 		}
 
-		if (armh->state.active) {
+		if (armh->state.active && !inherited) {
 			if (asyc) {
 				if (asyh->state.mode_changed)
 					asyc->set.scaler = true;
@@ -375,6 +380,7 @@ nv50_head_atomic_check(struct drm_crtc *crtc, struct drm_atomic_commit *state)
 				asyc->set.mask = ~0;
 			asyh->set.mask = ~0;
 			asyh->set.or = head->func->or != NULL;
+			asyh->inherited = false;
 		}
 
 		if (asyh->state.mode_changed || asyh->state.connectors_changed)
@@ -401,6 +407,7 @@ nv50_head_atomic_check(struct drm_crtc *crtc, struct drm_atomic_commit *state)
 		asyh->set.base = armh->base.cpp != asyh->base.cpp;
 		asyh->set.ovly = armh->ovly.cpp != asyh->ovly.cpp;
 	} else {
+		asyh->inherited = false;
 		asyh->olut.visible = false;
 		asyh->core.visible = false;
 		asyh->curs.visible = false;
@@ -473,6 +480,7 @@ nv50_head_atomic_duplicate_state(struct drm_crtc *crtc)
 	if (!(asyh = kmalloc_obj(*asyh)))
 		return NULL;
 	__drm_atomic_helper_crtc_duplicate_state(crtc, &asyh->state);
+	asyh->inherited = armh->inherited;
 	asyh->wndw = armh->wndw;
 	asyh->view = armh->view;
 	asyh->mode = armh->mode;
