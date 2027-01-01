@@ -2039,9 +2039,24 @@ void brcms_b_switch_macfreq(struct brcms_hardware *wlc_hw, u8 spurmode)
 	}
 }
 
+/*
+ * Write this BSS config's MAC address to core.
+ * Updates RXE match engine.
+ */
+static void brcms_c_set_mac(struct brcms_bss_cfg *bsscfg)
+{
+	struct brcms_c_info *wlc = bsscfg->wlc;
+
+	/* enter the MAC addr into the RXE match registers */
+	brcms_c_set_addrmatch(wlc, RCM_MAC_OFFSET, wlc->pub->cur_etheraddr);
+
+	brcms_c_ampdu_macaddr_upd(wlc);
+}
+
 void brcms_c_start_station(struct brcms_c_info *wlc, u8 *addr)
 {
 	memcpy(wlc->pub->cur_etheraddr, addr, sizeof(wlc->pub->cur_etheraddr));
+	brcms_c_set_mac(&wlc->bsscfg);
 	wlc->bsscfg.type = BRCMS_TYPE_STATION;
 }
 
@@ -2051,6 +2066,7 @@ void brcms_c_start_ap(struct brcms_c_info *wlc, u8 *addr, const u8 *bssid,
 	brcms_c_set_ssid(wlc, ssid, ssid_len);
 
 	memcpy(wlc->pub->cur_etheraddr, addr, sizeof(wlc->pub->cur_etheraddr));
+	brcms_c_set_mac(&wlc->bsscfg);
 	memcpy(wlc->bsscfg.BSSID, bssid, sizeof(wlc->bsscfg.BSSID));
 	wlc->bsscfg.type = BRCMS_TYPE_AP;
 
@@ -2060,6 +2076,7 @@ void brcms_c_start_ap(struct brcms_c_info *wlc, u8 *addr, const u8 *bssid,
 void brcms_c_start_adhoc(struct brcms_c_info *wlc, u8 *addr)
 {
 	memcpy(wlc->pub->cur_etheraddr, addr, sizeof(wlc->pub->cur_etheraddr));
+	brcms_c_set_mac(&wlc->bsscfg);
 	wlc->bsscfg.type = BRCMS_TYPE_ADHOC;
 
 	brcms_b_mctrl(wlc->hw, MCTL_AP | MCTL_INFRA, 0);
@@ -3635,20 +3652,6 @@ static void brcms_c_set_ps_ctrl(struct brcms_c_info *wlc)
 
 	if (!awake_before)
 		brcms_b_wait_for_wake(wlc->hw);
-}
-
-/*
- * Write this BSS config's MAC address to core.
- * Updates RXE match engine.
- */
-static void brcms_c_set_mac(struct brcms_bss_cfg *bsscfg)
-{
-	struct brcms_c_info *wlc = bsscfg->wlc;
-
-	/* enter the MAC addr into the RXE match registers */
-	brcms_c_set_addrmatch(wlc, RCM_MAC_OFFSET, wlc->pub->cur_etheraddr);
-
-	brcms_c_ampdu_macaddr_upd(wlc);
 }
 
 /* Write the BSS config's BSSID address to core (set_bssid in d11procs.tcl).
