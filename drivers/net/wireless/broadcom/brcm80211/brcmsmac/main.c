@@ -3709,6 +3709,21 @@ static void brcms_c_set_home_chanspec(struct brcms_c_info *wlc, u16 chanspec)
 	}
 }
 
+/*
+ * On channels other than 1-11 the ucode only transmits once it has received a
+ * beacon, even if IEEE80211_CHAN_NO_IR has been lifted there. It doesn't
+ * insist on that when returning to the channel of the AP while associated.
+ */
+static bool brcms_b_needs_beacon(struct brcms_hardware *wlc_hw)
+{
+	struct brcms_c_info *wlc = wlc_hw->wlc;
+
+	return wlc->bsscfg.type == BRCMS_TYPE_STATION &&
+	       !wlc->pub->associated &&
+	       (CHSPEC_IS5G(wlc_hw->chanspec) ||
+		CHSPEC_CHANNEL(wlc_hw->chanspec) > 11);
+}
+
 void
 brcms_b_set_chanspec(struct brcms_hardware *wlc_hw, u16 chanspec,
 		      bool mute_tx, struct txpwr_limits *txpwr)
@@ -3748,8 +3763,11 @@ brcms_b_set_chanspec(struct brcms_hardware *wlc_hw, u16 chanspec,
 		wlc_phy_chanspec_set(wlc_hw->band->pi, chanspec);
 		wlc_phy_txpower_limit_set(wlc_hw->band->pi, txpwr, chanspec);
 
-		/* Update muting of the channel */
-		brcms_b_mute(wlc_hw, mute_tx);
+		/*
+		 * Update muting of the channel. Hold the frames that the ucode
+		 * would drop, brcms_c_recvctl() releases them on a beacon.
+		 */
+		brcms_b_mute(wlc_hw, mute_tx || brcms_b_needs_beacon(wlc_hw));
 	}
 }
 
